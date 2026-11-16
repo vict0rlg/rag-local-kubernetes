@@ -5,3 +5,4 @@ chroma_db/
 kubeconfig
 *.gguf
 docs_propios/
+eval/

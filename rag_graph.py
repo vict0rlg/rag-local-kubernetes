@@ -11,7 +11,7 @@ BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:8081")
 MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 MAX_TOKENS = int(os.getenv("MAX_TOKENS", "400"))
 K = int(os.getenv("K", "4"))
-DIST_MAX = float(os.getenv("DIST_MAX", "0.9"))
+DIST_MAX = float(os.getenv("DIST_MAX", "1.1"))
 
 SYSTEM_RAG = (
     "Eres un asistente que responde preguntas sobre unos apuntes de ciberseguridad. "
