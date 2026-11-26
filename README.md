@@ -63,23 +63,32 @@ Variables: `OLLAMA_BASE_URL` (`http://localhost:8081`), `OLLAMA_MODEL` (`qwen2.5
 * **Solo CPU y `bge-m3`:** VirtualBox no expone GPU; modelo multilingüe por estar el texto en español.
 * **Umbral desactivado (`DIST_MAX=1.1`):** Las distancias L2 se solapan; el rechazo recae en el prompt estricto.
 
-Batería de **25 preguntas** (`eval/preguntas.json`, fuera del repo): **21 con respuesta** y **4 fuera de temario**.
+Evaluado sobre **25 preguntas** (`eval/preguntas.json`, fuera del repo): **21 con respuesta** en el cuaderno y **4 fuera de temario** (Kubernetes, Nginx, SELinux, WireGuard), comparando el modelo solo (`eval_generacion.py --sin-rag`) frente al RAG (`K=6`) con `comparar_eval.py`.
 
-| Fase / Configuración | Automático | Revisión manual |
-| :--- | :---: | :---: |
-| **Recuperación `K=4`** | 19/21 sección (18/21 literal) | Falla pregunta 5 (`MaxAuthTries` recomendado) |
-| **Recuperación `K=6`** | **20/21 sección (20/21 literal)** | Solo falla pregunta 5 (distancia `1,047`) |
-| **Generación (`qwen2.5:7b`, `K=6`)** | 17/21 correctas | **18/21 correctas** (`"3"` válida; TOTP incompleta) |
-| **Rechazos indebidos (sobre 21)** | 2/21 | Pregunta 5 (recuperación) y Pregunta 20 (generación) |
-| **Sin respuesta (4)** | **4/4 rechazadas** | Tiempo medio: **109,68 s** (1.ª ejecución) |
+### 1. Recuperación (`bge-m3` + Chroma)
 
-### Hallazgos, entorno y limitaciones
+| Configuración | Sección correcta | Literal exacto | Notas |
+| :--- | :---: | :---: | :--- |
+| **`K=4`** | 19 / 21 | 18 / 21 | Falla pregunta 5 (`MaxAuthTries` recomendado) y 2 de detalle |
+| **`K=6`** | **20 / 21** | **20 / 21** | Recupera todo salvo pregunta 5 (mejor distancia `1,047`) |
 
-* **Sin RAG vs. Con RAG (SSH):** Sin RAG `82 s` (genérico); con RAG `213 s` (2,6× más lento) acertando `sshd_config.d`, `Ed25519` y directivas exactas.
-* **Hallazgos:** La distancia no separa (`0,48–1,05` vs. `0,90–1,00`); recuperar no garantiza usar (pregunta 20, `ubuntu-desktop-minimal`, sale 2.ª con `0,818` pero la rechaza); repetir consulta bajó de `87 s` a `4 s` por caché.
+### 2. Comparativa Sin RAG vs. Con RAG (`qwen2.5:7b` en CPU, 25 preguntas)
+
+| Métrica | Sin RAG (LLM solo) | Con RAG (`K=6`) | Diferencia |
+| :--- | :---: | :---: | :--- |
+| **Acierto exacto (filtro automático, /21)** | 5 / 21 (23,8 %) | **17 / 21 (81,0 %)** | +12 preguntas |
+| **Fiel al laboratorio (revisión manual, /21)** | 5 / 21 (23,8 %) | **18 / 21 (85,7 %)** | +13 preguntas |
+| **Válidas en Linux general pero distintas (/21)** | 2 / 21 (#8, #16) | 1 / 21 (#16, incompleta) | — |
+| **Respuestas genéricas sin datos del lab (/21)** | 8 / 21 | **0 / 21** | Ancla rutas y valores |
+| **Errores graves o alucinaciones (/21)** | 6 / 21 | **0 / 21** (2 rechazos: #5, #20) | Elimina alucinaciones |
+| **Rechazo fuera de temario (/4)** | 0 / 4 | **4 / 4** (`"No aparece..."`) | Evita inventar |
+| **Tiempo medio por pregunta (25)** | **62 s** | 109,68 s | 1,77× más lento |
+
+### 3. Hallazgos, entorno y próximos pasos
+
+* **Qué falla sin RAG:** En 6/21 inventa comandos o reglas (invierte la precedencia de `sshd_config.d`, confunde SSH con Apache, niega `john.pot`, inventa el paquete `pwquality` y confunde el *sticky bit*); en 8/21 da respuestas genéricas (`RSA`, `/etc/ssh/sshd_config`, `minlen=8` en vez de `12`, `MaxAuthTries` 4–6 en vez de `3`, omite `Lynis`).
+* **Límites observados:** La distancia L2 no separa (`0,48–1,05` vs. `0,90–1,00`); recuperar no garantiza usar (en #20 `ubuntu-desktop-minimal` sale 2.º con `0,818` pero la rechaza); repetir consulta bajó de `87 s` a `4 s` por caché.
 * **Entorno y próximos pasos:** VirtualBox Ubuntu `22.04.5` (6 vCPUs, ~32 GB RAM), `qwen2.5:7b` a **~2,1–4,9 tokens/s**. Pendiente: ejemplos OWASP en `docs_ejemplo/`, FastAPI en `kind` y búsqueda híbrida.
-
-
 ## Créditos y licencias
 
 ### Despliegue del LLM en Kubernetes
